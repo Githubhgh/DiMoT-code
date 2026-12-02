@@ -1,0 +1,23 @@
+# Tested with Python 3.9, CUDA 12.8 (install torch from https://pytorch.org for your CUDA version first)
+torch==2.8.0
+pytorch-lightning==2.0.0
+torchmetrics==0.7.0
+omegaconf==2.3.0
+numpy==1.26.4
+scipy==1.11.1
+torchdiffeq==0.2.5
+openai-clip==1.0.1
+ftfy==6.3.1
+regex
+transformers==4.38.2
+einops==0.6.1
+yacs==0.1.8
+rich
+psutil
+tqdm
+matplotlib==3.7.5
+imageio==2.33.1
+imageio-ffmpeg
+moviepy==1.0.3
+tensorboard==2.16.2
+wandb==0.26.1

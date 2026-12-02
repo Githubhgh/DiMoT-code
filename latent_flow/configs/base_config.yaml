@@ -1,0 +1,140 @@
+#############################################
+# Base Configuration for ILD Project
+# Shared settings for both VAE and Diffusion
+#############################################
+
+# Logger settings
+LOGGER:
+  SACE_CHECKPOINT_EPOCH: 50
+  LOG_EVERY_STEPS: 1
+  VAL_EVERY_STEPS: 25
+  TENSORBOARD: True
+  WANDB:
+    PROJECT: 'ILD'
+    OFFLINE: False
+    RESUME_ID: null
+
+# Metric settings
+METRIC:
+  TYPE: ['TemosMetric', 'TM2TMetrics', 'MRMetrics']
+  FORCE_IN_METER: True
+  DIST_SYNC_ON_STEP: True
+
+# Loss function settings
+LOSS:
+  TYPE: mld
+  LAMBDA_LATENT: 1.0e-5 # for VAE latent loss weight
+  LAMBDA_KL: 1.0e-4   # for VAE KL loss weight
+  LAMBDA_REC: 1.0
+  LAMBDA_JOINT: 1.0
+  LAMBDA_GEN: 1.0
+  LAMBDA_CROSS: 1.0
+  LAMBDA_CYCLE: 0.0
+  LAMBDA_PRIOR: 0.0
+  DIST_SYNC_ON_STEP: False
+  
+  # VAE Alignment Loss Configuration
+  VAE_ALIGN:
+    ENABLED: True
+    VERSION: 'v2'  # 'v1' (original cosine) or 'v2' (new multi-method)
+    WEIGHT: 0.01
+    
+    # Multi-method configuration for v2
+    # METHODS:
+    #   - name: 'mmd_rbf'
+    #     weight: 0.4
+    #     params:
+    #       bandwidth: 'median'
+      
+    #   - name: 'contrastive'
+    #     weight: 0.3
+    #     params:
+    #       temperature: 0.1
+      
+    #   - name: 'energy_distance'
+    #     weight: 0.3
+    #     params: {}
+    
+    # Example: KSD-DSM method (uncomment to use)
+    METHODS:
+      - name: 'ksd_dsm'
+        weight: 1.0
+        params:
+          sigma: 0.1  # {0.05, 0.1, 0.2, 0.3}
+          bandwidth: 'median'  # {'median', 0.5, 1.0, 2.0}
+          mini_batch_size: 256  # {128, 256, 512, 1024}
+          update_score: True  # {True, False}
+          dsm_weight: 0.1  # {0.0, 0.05, 0.1, 0.2}
+          hidden_dim: 524  # {128, 256, 512}
+          score_lr: 1e-4  # {1e-5, 1e-4, 1e-3}
+          score_net_path: null  # Path to pretrained score network
+    
+    # Hierarchical alignment (optional, for variant D)
+    # HIERARCHICAL:
+    #   ENABLED: False
+    #   LAYERS: [3, 6, 9]
+    #   BASE_LOSS: 'mmd_rbf'
+
+
+# Folder paths
+FOLDER: './exp_251208'
+TEST:
+  FOLDER: './results'
+
+# Random seed
+SEED_VALUE: 1234
+
+# Dataset paths
+DATASET:
+  SMPL_PATH: './deps/smpl'
+  TRANSFORM_PATH: './deps/transforms/'
+  WORD_VERTILIZER_PATH: './deps/t2m/glove/'
+  JOINT_TYPE: 'humanml3d'
+  #NFEATS: 262
+  NJOINTS: 22
+  NCLASSES: 10
+  
+  # InterHuman dataset settings
+  interhuman:
+      NAME: interhuman
+      DATA_ROOT: ../datasets/InterHuman/motions_processed
+      MOTION_REP: global
+      MODE: train
+      CACHE: True
+
+  interhuman_val:
+      NAME: interhuman
+      DATA_ROOT: ../datasets/InterHuman/motions_processed
+      MOTION_REP: global
+      MODE: val
+      CACHE: True
+
+  interhuman_test:
+      NAME: interhuman
+      DATA_ROOT: ../datasets/InterHuman/motions_processed
+      MOTION_REP: global
+      MODE: test
+      CACHE: True
+
+# Model paths
+model:
+  bert_path: './deps/distilbert-base-uncased'
+  clip_path: './deps/clip-vit-large-patch14'
+  t2m_path: './deps/t2m/t2m'
+
+
+
+
+# Evaluation wrapper settings
+EVAL_WRAPPER: 
+  NAME: InterCLIP
+  NUM_LAYERS: 8
+  NUM_HEADS: 8
+  DROPOUT: 0.1
+  INPUT_DIM: 258
+  LATENT_DIM: 1024
+  FF_SIZE: 2048
+  ACTIVATION: gelu
+
+  MOTION_REP: global
+  FINETUNE: False

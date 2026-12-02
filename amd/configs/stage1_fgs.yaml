@@ -1,0 +1,323 @@
+LOGGER:
+  SACE_CHECKPOINT_EPOCH: 50
+  LOG_EVERY_STEPS: 1
+  VAL_EVERY_STEPS: 25
+  TENSORBOARD: true
+  WANDB:
+    PROJECT: DiMoT
+    OFFLINE: true
+    RESUME_ID: null
+METRIC:
+  TYPE:
+  - TemosMetric
+  - TM2TMetrics
+  - MRMetrics
+  FORCE_IN_METER: true
+  DIST_SYNC_ON_STEP: true
+LOSS:
+  TYPE: mld
+  LAMBDA_LATENT: 1.0e-05
+  LAMBDA_KL: 0.0001
+  LAMBDA_REC: 1.0
+  LAMBDA_JOINT: 1.0
+  LAMBDA_GEN: 1.0
+  LAMBDA_CROSS: 1.0
+  LAMBDA_CYCLE: 0.0
+  LAMBDA_PRIOR: 0.0
+  DIST_SYNC_ON_STEP: false
+FOLDER: ../experiments
+TEST:
+  FOLDER: ./results
+  CHECKPOINTS: ''
+  TEST_DIR: ''
+  DATASETS:
+  - interhuman
+  SPLIT: test
+  BATCH_SIZE: 96
+  NUM_WORKERS: 12
+  MEAN: false
+  NUM_SAMPLES: 100
+  FACT: 1
+  SAVE_PREDICTIONS: false
+  COUNT_TIME: false
+  REPLICATION_TIMES: 20
+  MM_NUM_SAMPLES: 100
+  MM_NUM_REPEATS: 30
+  MM_NUM_TIMES: 10
+  DIVERSITY_TIMES: 300
+SEED_VALUE: 1234
+DATASET:
+  SMPL_PATH: ./deps/smpl
+  TRANSFORM_PATH: ./deps/transforms/
+  WORD_VERTILIZER_PATH: ./deps/t2m/glove/
+  JOINT_TYPE: humanml3d
+  NJOINTS: 22
+  NCLASSES: 10
+  MAX_FRAMES: 300
+  interhuman:
+    NAME: interhuman
+    DATA_ROOT: ../datasets/InterHuman/motions_processed
+    MOTION_REP: global
+    MODE: train
+    CACHE: true
+  interhuman_val:
+    NAME: interhuman
+    DATA_ROOT: ../datasets/InterHuman/motions_processed
+    MOTION_REP: global
+    MODE: val
+    CACHE: true
+  interhuman_test:
+    NAME: interhuman
+    DATA_ROOT: ../datasets/InterHuman/motions_processed
+    MOTION_REP: global
+    MODE: test
+    CACHE: true
+model:
+  bert_path: ./deps/distilbert-base-uncased
+  clip_path: ./deps/clip-vit-large-patch14
+  t2m_path: ./deps/t2m/t2m
+  vae: true
+  model_type: mld
+  condition: text
+  scheduler_type: meanflow-v
+  num_steps: 10
+  flow_method: rk4
+  guidance_scale: 3.0
+  guidance_uncondp: 0.1
+  meanflow:
+    k_s_ratio: 0.0
+    k_e_ratio: 0.5
+    gamma: 25.0
+    eta: 0.005
+    cfg_dropout_prob: 0.1
+    v_loss_weight: 1.0
+    omega_min: 1.0
+    omega_max: 1.0
+    ratio_fm: 0.5
+    clamp_utgt: 4.0
+    inference_omega: 1.0
+    inference_steps: 1
+    inference_method: meanflow-1step
+    curriculum: linear
+    endpoint_gt_weight: 0.25
+    endpoint_gt_fraction: 0.25
+  motion_vae:
+    target: mld.mld_vae.MldVae
+    params:
+      ff_size: ${TRAIN.PRETRAINED_VAE_CONFIG.ff_size}
+      hidden_dim: ${TRAIN.PRETRAINED_VAE_CONFIG.hidden_dim}
+      num_layers: ${TRAIN.PRETRAINED_VAE_CONFIG.num_layers}
+      num_heads: ${TRAIN.PRETRAINED_VAE_CONFIG.num_heads}
+      dropout: ${TRAIN.PRETRAINED_VAE_CONFIG.dropout}
+      normalize_before: ${TRAIN.PRETRAINED_VAE_CONFIG.normalize_before}
+      activation: ${TRAIN.PRETRAINED_VAE_CONFIG.activation}
+      norm_eps: ${TRAIN.PRETRAINED_VAE_CONFIG.norm_eps}
+      norm_post: ${TRAIN.PRETRAINED_VAE_CONFIG.norm_post}
+      position_embedding: ${TRAIN.PRETRAINED_VAE_CONFIG.position_embedding}
+      latent_dim: ${TRAIN.PRETRAINED_VAE_CONFIG.latent_dim}
+      ablation: ${TRAIN.PRETRAINED_VAE_CONFIG.ablation}
+      adapter: 'True'
+  denoiser:
+    target: mld.mld_denoiser.MldDenoiser
+    params:
+      arch: trans_dec
+      latent_dim: ${TRAIN.PRETRAINED_VAE_CONFIG.latent_dim}
+      ff_size: 2048
+      activation: gelu
+      adapter: 'True'
+      hidden_dim: 1024
+      num_layers: 11
+      num_heads: 8
+      dropout: 0.1
+      normalize_before: false
+      flip_sin_to_cos: true
+      position_embedding: learned
+      text_encoded_dim: 768
+      freq_shift: 0
+      condition: ${model.condition}
+      ablation: ${TRAIN.ABLATION}
+  scheduler:
+    target: diffusers.DDIMScheduler
+    eta: 0.0
+    params:
+      num_train_timesteps: 1000
+      beta_start: 0.0001
+      beta_end: 0.008
+      beta_schedule: scaled_linear
+      clip_sample: false
+      set_alpha_to_one: false
+      steps_offset: 1
+  noise_scheduler:
+    target: diffusers.DDPMScheduler
+    params:
+      num_train_timesteps: 1000
+      beta_start: 0.01
+      beta_end: 0.2
+      beta_schedule: scaled_linear
+      variance_type: fixed_small
+      clip_sample: false
+EVAL_WRAPPER:
+  NAME: InterCLIP
+  NUM_LAYERS: 8
+  NUM_HEADS: 8
+  DROPOUT: 0.1
+  INPUT_DIM: 258
+  LATENT_DIM: 1024
+  FF_SIZE: 2048
+  ACTIVATION: gelu
+  MOTION_REP: global
+  FINETUNE: false
+  CHECKPOINT: ../checkpoints/eval/interclip.ckpt
+NAME: amd_stage1_fgs
+DEBUG: false
+ACCELERATOR: gpu
+DEVICE:
+- 0
+TRAIN:
+  STAGE: diffusion
+  DATASETS:
+  - interhuman
+  NUM_WORKERS: 8
+  BATCH_SIZE: 64
+  START_EPOCH: 0
+  END_EPOCH: 925
+  RESUME: ''
+  PRETRAINED_VAE: ../checkpoints/tokenizer_vae.ckpt
+  PRETRAINED_VAE_CONFIG:
+    ff_size: 1024
+    hidden_dim: 512
+    num_layers: 9
+    num_heads: 8
+    dropout: 0.1
+    normalize_before: false
+    activation: gelu
+    norm_eps: 1.0e-05
+    norm_post: true
+    position_embedding: learned
+    latent_dim:
+    - 16
+    - 32
+    ablation:
+      VAE_TYPE: mld
+      VAE_ARCH: encoder_decoder
+      PE_TYPE: mld
+      DIFF_PE_TYPE: mld
+      SKIP_CONNECT: true
+      PREDICT_EPSILON: true
+    adapter: 'True'
+  PRETRAINED: ''
+  OPTIM:
+    TYPE: AdamW
+  ABLATION:
+    VAE_TYPE: mld
+    VAE_ARCH: encoder_decoder
+    PE_TYPE: mld
+    DIFF_PE_TYPE: mld
+    SKIP_CONNECT: true
+    PREDICT_EPSILON: true
+  SCHEDULE_TOTAL_STEPS: 177000
+  CHECKPOINT_EVERY_N_EPOCHS: 25
+  SAVE_LAST: true
+  RESUME_CHECKPOINT: ''
+EVAL:
+  DATASETS:
+  - interhuman
+  BATCH_SIZE: 96
+  SPLIT: test
+  NUM_WORKERS: 12
+DISCORD:
+  ENABLE: true
+  PROJECTOR_TYPE: trans_dec
+  Q_FACTOR: 4
+  HIDDEN_DIM: 768
+  PRETRAINED_LATENT_DIFF: ../checkpoints/tokenizer_vae.ckpt
+  PRETRAINED_LATENT_DIFF_CONFIG: ./configs/latent_flow_orig.yaml
+  GENERATED_LATENT_PROB: 0.0
+  EXPERIMENT_V2: true
+  TARGET: full
+  PAIRED_JITTER_PROB: 0.1
+  PAIRED_JITTER_AMPLITUDE: 0.05
+  PAIRED_JITTER_STD:
+  - 0.846333752287563
+  - 0.7959099379466928
+  - 0.874536988411644
+  - 0.7972228057774355
+  - 0.8125389364746005
+  - 0.8431115013048499
+  - 0.8597575650806613
+  - 0.831296595130511
+  - 0.793845109241467
+  - 1.217973433800578
+  - 0.8038084280592144
+  - 0.8368455899759885
+  - 0.8062430966172894
+  - 0.7739046689165726
+  - 0.820299833675752
+  - 0.7442671021209737
+  - 0.8440504986102512
+  - 0.8072210547125334
+  - 0.8003223186652174
+  - 0.7947207194721908
+  - 0.8315484014951366
+  - 0.7859682477822046
+  - 0.8167024432436258
+  - 0.9798875013966554
+  - 0.8194550858234153
+  - 0.7614588450792499
+  - 0.7793478300616979
+  - 1.044501847492459
+  - 0.8332807320414073
+  - 0.794200707744489
+  - 0.8448068757930659
+  - 0.8058532598618128
+  - 0.8683615740371617
+  - 0.8306645403503653
+  - 0.8558162791584312
+  - 0.8471943602153986
+  - 0.7992603557448373
+  - 0.8683167518877513
+  - 0.8282956907732418
+  - 0.8307443763594271
+  - 0.8501532981936388
+  - 1.200103713925129
+  - 0.7922244245689699
+  - 0.8308020343339132
+  - 0.7976213862861055
+  - 0.823989775527603
+  - 0.8228993385980424
+  - 0.8392127561899895
+  - 0.8279834582809545
+  - 0.8008623575554952
+  - 0.8659303870052141
+  - 0.8277215435710435
+  - 0.8320097547840047
+  - 0.8108081055104469
+  - 0.8866324120967243
+  - 0.9832134119460232
+  - 0.8386121201391262
+  - 0.8615355485487205
+  - 0.7976512000036272
+  - 1.039351836720392
+  - 0.8569774469353811
+  - 0.8139523806820256
+  - 0.832648938232326
+  - 0.8413702274300274
+  PAIRED_JITTER_CALIBRATION_SHA256: ea5cf962c89406f52c7692b7cb2e2804f29498f54cc10d8a5db6523941c7aa5f
+  LOWFREQ_WEIGHT: 0.0
+  ENDPOINT_FRACTION: 0.125
+  ANCHOR_LENGTH_OFFSET: 1
+gradient_management:
+  clip_val: null
+  clip_algorithm: norm
+  monitor_frequency: 20
+  explosion_threshold: 30.0
+  log_statistics: true
+  log_per_layer: true
+  critical_layers:
+  - encoder
+  - decoder
+  - attention
+debug_ILD: ''
+FOLDER_EXP: ../experiments/amd_stage1_fgs
+TIME: 2026-11-06-05-19-42
+DEBUG_NAME: amd_stage1_fgs

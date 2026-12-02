@@ -1,0 +1,73 @@
+LOGGER:
+  SACE_CHECKPOINT_EPOCH: 50
+  LOG_EVERY_STEPS: 1
+  VAL_EVERY_STEPS: 25
+  TENSORBOARD: true
+  WANDB:
+    PROJECT: ILD
+    OFFLINE: false
+    RESUME_ID: null
+METRIC:
+  TYPE:
+  - TemosMetric
+  - TM2TMetrics
+  - MRMetrics
+  FORCE_IN_METER: true
+  DIST_SYNC_ON_STEP: true
+LOSS:
+  TYPE: mld
+  LAMBDA_LATENT: 1.0e-05
+  LAMBDA_KL: 0.0001
+  LAMBDA_REC: 1.0
+  LAMBDA_JOINT: 1.0
+  LAMBDA_GEN: 1.0
+  LAMBDA_CROSS: 1.0
+  LAMBDA_CYCLE: 0.0
+  LAMBDA_PRIOR: 0.0
+  DIST_SYNC_ON_STEP: false
+FOLDER: ./exp_251208
+TEST:
+  FOLDER: ./results
+SEED_VALUE: 1234
+DATASET:
+  SMPL_PATH: ./deps/smpl
+  TRANSFORM_PATH: ./deps/transforms/
+  WORD_VERTILIZER_PATH: ./deps/t2m/glove/
+  JOINT_TYPE: humanml3d
+  NJOINTS: 22
+  NCLASSES: 10
+  MAX_FRAMES: 300
+  interhuman:
+    NAME: interhuman
+    DATA_ROOT: ../datasets/InterHuman/motions_processed
+    MOTION_REP: global
+    MODE: train
+    CACHE: true
+  interhuman_val:
+    NAME: interhuman
+    DATA_ROOT: ../datasets/InterHuman/motions_processed
+    MOTION_REP: global
+    MODE: val
+    CACHE: true
+  interhuman_test:
+    NAME: interhuman
+    DATA_ROOT: ../datasets/InterHuman/motions_processed
+    MOTION_REP: global
+    MODE: test
+    CACHE: true
+model:
+  bert_path: ./deps/distilbert-base-uncased
+  clip_path: ./deps/clip-vit-large-patch14
+  t2m_path: ./deps/t2m/t2m
+EVAL_WRAPPER:
+  NAME: InterCLIP
+  NUM_LAYERS: 8
+  NUM_HEADS: 8
+  DROPOUT: 0.1
+  INPUT_DIM: 258
+  LATENT_DIM: 1024
+  FF_SIZE: 2048
+  ACTIVATION: gelu
+  MOTION_REP: global
+  FINETUNE: false
+  CHECKPOINT: ../checkpoints/eval/interclip.ckpt

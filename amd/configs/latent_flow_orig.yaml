@@ -1,0 +1,203 @@
+LOGGER:
+  SACE_CHECKPOINT_EPOCH: 50
+  LOG_EVERY_STEPS: 1
+  VAL_EVERY_STEPS: 25
+  TENSORBOARD: true
+  WANDB:
+    PROJECT: ILD
+    OFFLINE: false
+    RESUME_ID: null
+METRIC:
+  TYPE:
+  - TemosMetric
+  - TM2TMetrics
+  - MRMetrics
+  FORCE_IN_METER: true
+  DIST_SYNC_ON_STEP: true
+LOSS:
+  TYPE: mld
+  LAMBDA_LATENT: 1.0e-05
+  LAMBDA_KL: 0.0001
+  LAMBDA_REC: 1.0
+  LAMBDA_JOINT: 1.0
+  LAMBDA_GEN: 1.0
+  LAMBDA_CROSS: 1.0
+  LAMBDA_CYCLE: 0.0
+  LAMBDA_PRIOR: 0.0
+  DIST_SYNC_ON_STEP: false
+FOLDER: ./exp_251208
+TEST:
+  FOLDER: ./results
+  CHECKPOINTS: ''
+  TEST_DIR: ''
+  DATASETS:
+  - interhuman
+  SPLIT: test
+  BATCH_SIZE: 96
+  NUM_WORKERS: 12
+  MEAN: false
+  NUM_SAMPLES: 100
+  FACT: 1
+  SAVE_PREDICTIONS: false
+  COUNT_TIME: false
+  REPLICATION_TIMES: 20
+  MM_NUM_SAMPLES: 100
+  MM_NUM_REPEATS: 30
+  MM_NUM_TIMES: 10
+  DIVERSITY_TIMES: 300
+SEED_VALUE: 1234
+DATASET:
+  SMPL_PATH: ./deps/smpl
+  TRANSFORM_PATH: ./deps/transforms/
+  WORD_VERTILIZER_PATH: ./deps/t2m/glove/
+  JOINT_TYPE: humanml3d
+  NJOINTS: 22
+  NCLASSES: 10
+  interhuman:
+    NAME: interhuman
+    DATA_ROOT: ../datasets/InterHuman/motions_processed
+    MOTION_REP: global
+    MODE: train
+    CACHE: true
+  interhuman_val:
+    NAME: interhuman
+    DATA_ROOT: ../datasets/InterHuman/motions_processed
+    MOTION_REP: global
+    MODE: val
+    CACHE: true
+  interhuman_test:
+    NAME: interhuman
+    DATA_ROOT: ../datasets/InterHuman/motions_processed
+    MOTION_REP: global
+    MODE: test
+    CACHE: true
+model:
+  bert_path: ./deps/distilbert-base-uncased
+  clip_path: ./deps/clip-vit-large-patch14
+  t2m_path: ./deps/t2m/t2m
+  vae: true
+  model_type: mld
+  condition: text
+  guidance_uncondp: 0.1
+  motion_vae:
+    target: mld.mld_vae.MldVae
+    params:
+      ff_size: ${TRAIN.PRETRAINED_VAE_CONFIG.ff_size}
+      hidden_dim: ${TRAIN.PRETRAINED_VAE_CONFIG.hidden_dim}
+      num_layers: ${TRAIN.PRETRAINED_VAE_CONFIG.num_layers}
+      num_heads: ${TRAIN.PRETRAINED_VAE_CONFIG.num_heads}
+      dropout: ${TRAIN.PRETRAINED_VAE_CONFIG.dropout}
+      normalize_before: ${TRAIN.PRETRAINED_VAE_CONFIG.normalize_before}
+      activation: ${TRAIN.PRETRAINED_VAE_CONFIG.activation}
+      norm_eps: ${TRAIN.PRETRAINED_VAE_CONFIG.norm_eps}
+      norm_post: ${TRAIN.PRETRAINED_VAE_CONFIG.norm_post}
+      position_embedding: ${TRAIN.PRETRAINED_VAE_CONFIG.position_embedding}
+      latent_dim: ${TRAIN.PRETRAINED_VAE_CONFIG.latent_dim}
+      ablation: ${TRAIN.PRETRAINED_VAE_CONFIG.ablation}
+      adapter: 'True'
+  denoiser:
+    target: mld.mld_denoiser.MldDenoiser
+    params:
+      arch: trans_enc
+      latent_dim: ${TRAIN.PRETRAINED_VAE_CONFIG.latent_dim}
+      ff_size: 1024
+      activation: gelu
+      adapter: 'True'
+      hidden_dim: 512
+      num_layers: 11
+      num_heads: 8
+      dropout: 0.1
+      normalize_before: false
+      flip_sin_to_cos: true
+      position_embedding: learned
+      text_encoded_dim: 768
+      freq_shift: 0
+      condition: ${model.condition}
+      ablation: ${TRAIN.ABLATION}
+  scheduler:
+    target: diffusers.DDIMScheduler
+    eta: 0.0
+    params:
+      num_train_timesteps: 1000
+      beta_start: 0.00085
+      beta_end: 0.012
+      beta_schedule: scaled_linear
+      clip_sample: false
+      set_alpha_to_one: false
+      steps_offset: 1
+  noise_scheduler:
+    target: diffusers.DDPMScheduler
+    params:
+      num_train_timesteps: 1000
+      beta_start: 0.00085
+      beta_end: 0.012
+      beta_schedule: scaled_linear
+      variance_type: fixed_small
+      clip_sample: false
+EVAL_WRAPPER:
+  NAME: InterCLIP
+  NUM_LAYERS: 8
+  NUM_HEADS: 8
+  DROPOUT: 0.1
+  INPUT_DIM: 258
+  LATENT_DIM: 1024
+  FF_SIZE: 2048
+  ACTIVATION: gelu
+  MOTION_REP: global
+  FINETUNE: false
+NAME: 260203_svae_1632_noloss_adap512_diff_tsmask025_interloss1e-3_gf_ksd_annealedgeo
+DEBUG: false
+ACCELERATOR: gpu
+DEVICE:
+- 0
+TRAIN:
+  STAGE: diffusion
+  DATASETS:
+  - interhuman
+  NUM_WORKERS: 8
+  BATCH_SIZE: 64
+  START_EPOCH: 0
+  END_EPOCH: 2000
+  RESUME: ''
+  PRETRAINED_VAE: exp_251208/mld/2026_02/260201_vae_L9_D1632_noloss1e-3_512ada_gf_ksd_annealedgeo/checkpoints/epoch=1849-fid=0.05.ckpt
+  PRETRAINED_VAE_CONFIG:
+    ff_size: 1024
+    hidden_dim: 512
+    num_layers: 9
+    num_heads: 8
+    dropout: 0.1
+    normalize_before: false
+    activation: gelu
+    norm_eps: 1.0e-05
+    norm_post: true
+    position_embedding: learned
+    latent_dim:
+    - 16
+    - 32
+    ablation:
+      VAE_TYPE: mld
+      VAE_ARCH: encoder_decoder
+      PE_TYPE: mld
+      DIFF_PE_TYPE: mld
+      SKIP_CONNECT: true
+      PREDICT_EPSILON: true
+    adapter: 'True'
+  PRETRAINED: ''
+  OPTIM:
+    TYPE: AdamW
+  ABLATION:
+    VAE_TYPE: mld
+    VAE_ARCH: encoder_decoder
+    PE_TYPE: mld
+    DIFF_PE_TYPE: mld
+    SKIP_CONNECT: true
+    PREDICT_EPSILON: true
+EVAL:
+  DATASETS:
+  - interhuman
+  BATCH_SIZE: 96
+  SPLIT: test
+  NUM_WORKERS: 12
+debug_ILD: ''
+FOLDER_EXP: exp_251208/mld/2026_02/260203_svae_1632_noloss_adap512_diff_tsmask025_interloss1e-3_gf_ksd_annealedgeo
+TIME: 2026-02-03-15-43-39
